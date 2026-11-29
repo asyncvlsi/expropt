@@ -29,11 +29,17 @@
 static void _collect_var_widths (std::unordered_map<std::string, int> *w,
 				 Expr *e,
 				 struct iHashtable *leafmap,
+				 ExprDagVisit *E,
 				 struct pHashtable *H)
 {
   ihash_bucket_t *b;
   phash_bucket_t *pb;
   if (!e) return;
+
+  /* in case we have edags */
+  if (E->visited (e)) {
+    return;
+  }
 
   switch (e->type) {
   case E_INT:
@@ -62,8 +68,8 @@ static void _collect_var_widths (std::unordered_map<std::string, int> *w,
     break;
 
   default:
-    _collect_var_widths (w, e->u.e.l, leafmap, H);
-    _collect_var_widths (w, e->u.e.r, leafmap, H);
+    _collect_var_widths (w, e->u.e.l, leafmap, E, H);
+    _collect_var_widths (w, e->u.e.r, leafmap, E, H);
     break;
   }
   return;
@@ -269,6 +275,9 @@ void ExternalExprOpt::print_expr_verilog (FILE *output_stream,
   list_free (all_names);
 
   //the hidden logic statements
+
+  ExprDagVisit *E = new ExprDagVisit;
+  
   repeats = hash_new (4);
   if (expr_list != NULL && hidden_expr_name_list != NULL && !list_isempty(expr_list) && !list_isempty(hidden_expr_name_list))
   {
@@ -291,7 +300,9 @@ void ExternalExprOpt::print_expr_verilog (FILE *output_stream,
      // also print the hidden assigns
 
       /* now walk through the expression, and save the variable widths */
-      _collect_var_widths (&_varwidths, e, inexprmap, _Hwidth);
+      E->entry ();
+      _collect_var_widths (&_varwidths, e, inexprmap, E, _Hwidth);
+      E->exit ();
       int dummy_w;
       int idx = _printExpr (output_stream, e, NULL, _dummy_prefix, &_dummy_idx,
 			    _Hexpr, _Hwidth, inexprmap, &dummy_w);
@@ -309,7 +320,9 @@ void ExternalExprOpt::print_expr_verilog (FILE *output_stream,
     std::string current = (char *) list_value (li_name);
 
     /* now walk through the expression, and save the variable widths */
-    _collect_var_widths (&_varwidths, e, inexprmap, _Hwidth);
+    E->entry ();
+    _collect_var_widths (&_varwidths, e, inexprmap, E, _Hwidth);
+    E->exit ();
     int dummy_w;
     int idx = _printExpr (output_stream, e, NULL, _dummy_prefix, &_dummy_idx,
 			  _Hexpr, _Hwidth, inexprmap, &dummy_w);
@@ -321,6 +334,7 @@ void ExternalExprOpt::print_expr_verilog (FILE *output_stream,
 
   phash_free (_Hexpr);
   phash_free (_Hwidth);
+  delete E;
 }
 
 static void _collect_vwidths (Scope *sc,
