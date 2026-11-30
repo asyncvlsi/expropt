@@ -12,11 +12,13 @@
 #include <sstream>
 #include <common/config.h>
 #include <common/misc.h>
+#include <cstdio>
 
+// returns the name of the selected profile
 std::string expr_profile_name ()
 {
   if (!config_exists ("synth.expropt.profile")) {
-    return "";
+    return "default";
   }
   return config_get_string ("synth.expropt.profile");
 }
@@ -37,6 +39,50 @@ std::string expr_profile_template (const std::string &engine,
 {
   return expr_profile_dir () + "/" + engine + "_" + expr_profile_name () +
     "." + ext;
+}
+
+
+/* Global settings a profile template may use. Settings that are unset or "none"
+   are left out. */
+enum cfg_type { CFG_STR, CFG_INT, CFG_REAL };
+static const struct { const char *name; const char *key; cfg_type t; } cfg_vars[] = {
+  { "LIB",           "synth.liberty.typical",          CFG_STR  },
+  { "LIB_MAX_DELAY", "synth.liberty.max_delay",        CFG_STR  },
+  { "LIB_MIN_DELAY", "synth.liberty.min_delay",        CFG_STR  },
+  { "LIB_MAX_POWER", "synth.liberty.max_power",        CFG_STR  },
+  { "LEF",           "synth.expropt.lef",              CFG_STR  },
+  { "CAPTABLE",      "synth.expropt.captable",         CFG_STR  },
+  { "SEARCHPATH",    "synth.expropt.genus.searchpath", CFG_STR  },
+  { "QRC_RCMIN",     "synth.expropt.genus.qrc_rcmin",  CFG_STR  },
+  { "QRC_RCTYP",     "synth.expropt.genus.qrc_rctyp",  CFG_STR  },
+  { "QRC_RCMAX",     "synth.expropt.genus.qrc_rcmax",  CFG_STR  },
+  { "TEMP_LOW",      "synth.expropt.genus.lowtemp",    CFG_INT  },
+  { "TEMP_TYP",      "synth.expropt.genus.typtemp",    CFG_INT  },
+  { "TEMP_HIGH",     "synth.expropt.genus.hightemp",   CFG_INT  },
+  { "LOAD",          "synth.expropt.default_load",     CFG_REAL },
+};
+
+
+/* add the global settings from expropt.conf (LIB, LEF, TEMP_* ,...) 
+ * to vars as template placeholders, unset or "none" settings are left out */
+void expr_profile_config_vars (std::map<std::string, std::string> &vars)
+{
+  char buf[64];
+  for (const auto &v : cfg_vars) {
+    if (!config_exists (v.key)) continue;
+    std::string val;
+    switch (v.t) {
+    case CFG_STR:  val = config_get_string (v.key); break;
+    case CFG_INT:  val = std::to_string (config_get_int (v.key)); break;
+    case CFG_REAL: snprintf (buf, sizeof buf, "%g", config_get_real (v.key)); val = buf; break;
+    }
+    if (val != "none") vars[v.name] = val;
+  }
+  if (config_exists ("synth.expropt.synthesis_effort")) {
+    static const char *lvl[] = { "low", "medium", "high" };
+    int e = config_get_int ("synth.expropt.synthesis_effort");
+    vars["EFFORT"] = lvl[(e < 0 || e > 2) ? 2 : e];
+  }
 }
 
 
@@ -134,9 +180,10 @@ bool expr_profile_instantiate (const std::string &engine,
 
   std::string filled, unknown;
   std::set<std::string> used;
+  // error out if not all the settings for this profile have been defined 
   if (!expr_profile_fill (text, vars, filled, &used, &unknown)) {
-    warning ("template `%s' uses unknown placeholder %s",
-             path.c_str(), unknown.c_str());
+    warning ("template `%s' uses %s, which has no value; if it is a setting, "
+            "define it in expropt.conf", path.c_str(),unknown.c_str());
     return false;
   }
 

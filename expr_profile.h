@@ -12,8 +12,9 @@
  *  filled in for every expression block that gets synthesized.
  *
  *  The profile is selected with the configuration string
- *  synth.expropt.profile (synth2 -S <profile>); the template directory
- *  is synth.expropt.profile_dir, by default
+ *  synth.expropt.profile (synth2 -S <profile>); 
+ *  the default profile if no profile is specified. 
+ *  the template directory is synth.expropt.profile_dir, by default
  *  $ACT_HOME/conf/$ACT_TECH/expropt_profiles.
  *
  **************************************************************************
@@ -31,6 +32,11 @@ std::string expr_profile_name ();
 
 /* Directory that holds the profile templates. */
 std::string expr_profile_dir ();
+
+/* add the global settings from expropt.conf (LIB, LEF, QRC_*, TEMP_*, EFFORT, ...)
+ * to vars as template placeholders, unset or "none" settings are left out. */
+void expr_profile_config_vars (std::map<std::string, std::string> &vars);
+
 
 /* Path of the template <dir>/<engine>_<profile>.<ext> */
 std::string expr_profile_template (const std::string &engine,

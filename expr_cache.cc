@@ -63,11 +63,8 @@ std::string ExprCache::get_cache_loc()
     ret.append (mapper);
 
     /* results depend on the synthesis profile: keep one cache per profile */
-    std::string profile = expr_profile_name ();
-    if (!profile.empty ()) {
-      ret.append ("_");
-      ret.append (profile);
-    }
+    ret.append ("_");
+    ret.append (expr_profile_name ());
     ret.append (".db");
 
     return ret;

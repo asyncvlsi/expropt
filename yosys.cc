@@ -23,6 +23,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "expr_profile.h"
+#include <fstream>
 
 
 static double parse_yosys_info (std::string file, double *area)
@@ -64,29 +65,25 @@ static double parse_yosys_info (std::string file, double *area)
   return ret;
 }
 
+
 /*
- * Profile mode: fill yosys_<profile>.sdc and yosys_<profile>.script
- * for this expression and run yosys on the generated script.
- * The output goes to <v_out>.log, exactly like the default mode, so
- * yosys_get_metric() and yosys_cleanup() work unchanged.
+ * Fill yosys_<profile>.sdc and yosys_<profile>.script for this
+ * expression and run yosys on the generated script. With no -S the
+ * profile is "default". The output goes to <v_out>.log, which
+ * yosys_get_metric() and yosys_cleanup() read.
  */
 static bool yosys_run_profile (act_syn_info *s, const std::string &sdc_file)
 {
-  std::string libfile = config_get_string ("synth.liberty.typical");
-  if (libfile == "none") {
-    warning ("Please define \"liberty.typical\" in expropt configuration file");
-    return false;
-  }
-
   std::string script_file = s->v_out + ".script";
 
-  std::map<std::string, std::string> vars = {
-    { "VIN",  s->v_in },
-    { "VOUT", s->v_out },
-    { "TOP",  s->toplevel },
-    { "LIB",  libfile },
-    { "SDC",  sdc_file },
-  };
+  std::map<std::string, std::string> vars;
+  expr_profile_config_vars (vars);          /* global settings: LIB, LOAD, ... */
+  vars["VIN"]  = s->v_in;                   /* values for this expression block */
+  vars["VOUT"] = s->v_out;
+  vars["TOP"]  = s->toplevel;
+  vars["SDC"]  = sdc_file;
+  vars["TIEHILO"] = s->use_tie_cells ?
+    "hilomap -hicell TIEHIX1 Y -locell TIELOX1 Y -singleton" : "";
 
   if (!expr_profile_instantiate ("yosys", "sdc", vars, {}, sdc_file)) {
     return false;
@@ -109,6 +106,7 @@ static bool yosys_run_profile (act_syn_info *s, const std::string &sdc_file)
     fprintf (stderr, "ERROR: command `%s' failed.\n", cmd.c_str());
     return false;
   }
+
   return true;
 }
 
@@ -117,9 +115,7 @@ static bool yosys_run_profile (act_syn_info *s, const std::string &sdc_file)
 extern "C"
 bool yosys_run (act_syn_info *s)
 {
-  FILE *fp;
   int len;
-  int exec_failure;
 
   if (!s) {
     warning ("yosys_run: NULL argument!");
@@ -144,69 +140,9 @@ bool yosys_run (act_syn_info *s)
   sdc_file.pop_back();
   sdc_file.append(".sdc");
 
-  if(!expr_profile_name ().empty ()){
-    return yosys_run_profile (s,sdc_file);
-  }
+  // a profile is always run. 
+  return yosys_run_profile (s,sdc_file);
 
-  fp = fopen (sdc_file.c_str(), "w");
-  if (!fp) {
-    warning ("Could not open `%s' file!", sdc_file.c_str());
-    return false;
-  }
-  fprintf (fp, "set_load %g\n", config_get_real ("synth.expropt.default_load"));
-  fclose (fp);
-
-  // yosys gets its script passed via stdin (very short)
-  std::string libfile = config_get_string("synth.liberty.typical");
-
-  std::string cmd = "";
-  
-  if (libfile!="none") {
-    int constr = 0;
-    int pos;
-    if (config_exists ("synth.expropt.abc.use_constraints")) {
-      if (config_get_int ("synth.expropt.abc.use_constraints") == 1) {
-	constr = 1;
-      }
-    }
-
-    // start of the script
-    cmd =  cmd + "echo \"read_verilog " + s->v_in + "; synth -noabc -top  " + s->toplevel + ";";
-
-    // tech map
-    if (constr) {
-      cmd = cmd + " abc -constr " + sdc_file + " -liberty " + libfile + ";"; 
-    }
-    else {
-      cmd = cmd + " abc -liberty " + libfile + ";";
-    }
-
-    // tie cells
-    if (s->use_tie_cells) {
-      cmd = cmd + " hilomap -hicell TIEHIX1 Y -locell TIELOX1 Y -singleton; ";
-    }
-
-    // write results
-    cmd = cmd + " write_verilog -nohex -nodec " + s->v_out + ";\" | yosys > " + s->v_out + ".log";
-  }
-  else {
-    warning ("Please define \"liberty.typical\" in expropt configuration file");
-    return false;
-  }
-  
-  if (config_get_int("synth.expropt.verbose") == 2) {
-    printf("running: %s \n", cmd.c_str());
-  }
-  else if (config_get_int("synth.expropt.verbose") == 1) {
-    printf(".");
-    fflush(stdout);
-  }
-  exec_failure = system(cmd.c_str());
-  if (exec_failure != 0) {
-    fprintf (stderr, "ERROR: command `%s' failed.\n", cmd.c_str());
-    return false;
-  }
-  return true;
 }
 
 
