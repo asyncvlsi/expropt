@@ -1,0 +1,8 @@
+# yosys default profile: used when synth2 is run with no -S 
+
+read_verilog @VIN@
+synth -noabc -top @TOP@
+abc -constr @SDC@ -liberty @LIB@
+@TIEHILO@
+write_verilog -nohex -nodec @VOUT@
+
