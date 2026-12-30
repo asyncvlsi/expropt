@@ -538,6 +538,22 @@ int ExternalExprOpt::_printExpr (FILE *fp, Expr *e, Scope *sc,
 		       emap, wmap, leafmap, &rw);
 
     resw = act_expr_bitwidth (e->type, lw, rw);
+
+    if (e->type == E_ASR) {
+      /* Verilog >>> requires signed left operand to work */
+      int sidx = gen_fresh_idx ();
+      std::string sbuf = gen_dummy_id (sidx);
+      std::string lbuf = gen_dummy_id (lidx);
+      if (lw > 1) {
+	fprintf (fp, "\twire signed [%d:0] %s;\n", lw-1, sbuf.c_str());
+      }
+      else {
+	fprintf (fp, "\twire signed %s;\n", sbuf.c_str());
+      }
+      fprintf (fp, "\tassign %s = %s;\n", sbuf.c_str(), lbuf.c_str());
+      lidx = sidx;
+    }
+
     DUMP_DECL_ASSIGN;
 
     buf = gen_dummy_id(lidx);
