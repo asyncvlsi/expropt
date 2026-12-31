@@ -19,14 +19,54 @@ Use:
 
 This library is an addon for the ACT language and core tools (https://github.com/asyncvlsi/act), so they need to be installed, and the tool can not be built without them.
 
-The library requires the standard Unix tool sed (check you package manager) installed on your system and the excutables to be in your $path during runtime use.
+The library runs `v2act` to read the mapped verilog back into ACT, so it has
+to be on your `$PATH` at runtime.
 
 The library has been parameterized so that it picks up any logic synthesis
 tool for which the appropriate shared object modules have been installed on
-your system. By default, we provide these modules for both abc and yosys.
-The yosys module requires that the yosys logic synthesis tool has been installed
-on your system.
+your system. We provide these modules for abc, yosys and genus. The yosys
+and genus modules require that the corresponding tool is installed on your
+system; genus additionally runs Conformal (`lec`) unless
+`synth.expropt.skip_verification` is set.
 
+## Synthesis profiles
+
+Each engine is driven by a profile: a script in
+`$ACT_HOME/conf/<tech>/expropt_profiles/<engine>_<profile>.script`. Every
+engine provides three — `default`, `area` and `performance` — selected with
+`synth.expropt.profile` in `expropt.conf`. If it is unset, `default` is
+used. There is no command-line flag for it.
+
+Everything a script needs comes from one table, `cfg_vars[]` in
+`expr_profile.cc` — the single place in the code that knows about any
+configuration setting. Add a row there to make a new setting visible to
+every engine.
+
+How a script receives those values depends on what its language can do:
+
+ - **genus** reads a tcl file of `set NAME {value}` lines, written per
+   expression block, and branches on them itself:
+
+   ```tcl
+   source $env(EXPROPT_VARS)
+   if {$LEF ne ""} { set_db lef_library [list $LEF] }
+   ```
+
+   A setting that is unset, or set to `"none"`, arrives as `""` for a
+   string and `0` for a number — never omitted — so the script can test it.
+   All the conditional logic lives in the script, not in C++.
+
+ - **yosys** gets `@NAME@` placeholders substituted before it runs, because
+   a `.ys` script has no variables and no conditionals.
+
+Both paths read the same table, so they cannot disagree.
+
+abc has no profiles: it is driven in-process through libabc and has no
+script to parameterize.
+
+The genus profile scripts live in a separate repository,
+https://github.com/asyncvlsi/expropt_commercial, and install into the same
+directory. The genus engine itself is built here.
 
 ## Example and Test Dependencies
 
@@ -40,8 +80,10 @@ Have a peek at the header file for descriptions of the functions.
 
 ## Example Use
 
-Your header will be installed in $ACT_HOME/include/act/expropt.h and the static library in $ACT_HOME/lib/expropt.a.
+Your headers will be installed in `$ACT_HOME/include/act/` (`expropt.h`,
+`expr_cache.h`, `expr_info.h`, `expr_profile.h`) and the shared library as
+`$ACT_HOME/lib/libexpropt_sh.so`.
 
-The sample config will be installed in the $ACT_HOME/config folder.
+The sample config will be installed in the `$ACT_HOME/conf` folder.
 
 If you want to see how to use it, check the folder example, which contains a program that extracts expr out of chp. Use the makefile in the folder to build the example.

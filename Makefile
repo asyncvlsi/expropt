@@ -24,7 +24,8 @@ TARGETS=expr_cache.$(EXT)
 
 TARGETLIBS=$(SHLIB) \
 	act_extsyn_yosys.so \
-	act_extsyn_abc.so
+	act_extsyn_abc.so \
+	act_extsyn_genus.so
 
 TARGETINCS=expr_cache.h expropt.h expr_info.h expr_profile.h
 
@@ -62,6 +63,9 @@ act_extsyn_yosys.so: yosys.os
 
 act_extsyn_abc.so: abc.os abc_api.os
 	$(ACT_HOME)/scripts/linkso act_extsyn_abc.so abc.os abc_api.os $(SHLIBACT) $(RLIBS_SO)
+
+act_extsyn_genus.so: genus.os exproptcommercial.os
+	$(ACT_HOME)/scripts/linkso act_extsyn_genus.so genus.os exproptcommercial.os expr_profile.os $(SHLIBACT)
 
 SUBDIRS=example
 

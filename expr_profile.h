@@ -8,12 +8,18 @@
  *     <profile_dir>/<engine>_<profile>.script synthesis script
  *     <profile_dir>/<engine>_<profile>.sdc    constraints
  *
- *  containing @NAME@ placeholders (NAME made of A-Z, 0-9, _) that are
- *  filled in for every expression block that gets synthesized.
+ *  An engine that can read a tcl file (genus) sources the variables
+ *  written by expr_profile_write_tcl_vars() and branches on them itself.
+ *  An engine whose script language has no variables (yosys .ys) instead
+ *  gets @NAME@ placeholders (NAME made of A-Z, 0-9, _) filled in by
+ *  expr_profile_instantiate() before the tool runs.  Both take their
+ *  values from cfg_vars[] in expr_profile.cc, so they cannot disagree.
  *
  *  The profile is selected with the configuration string
- *  synth.expropt.profile (synth2 -S <profile>); the template directory
- *  is synth.expropt.profile_dir, by default
+ *  synth.expropt.profile; "default" when that is unset.  There is no
+ *  command-line flag for it.
+ *
+ *  The template directory is synth.expropt.profile_dir, by default
  *  $ACT_HOME/conf/$ACT_TECH/expropt_profiles.
  *
  **************************************************************************
@@ -31,6 +37,25 @@ std::string expr_profile_name ();
 
 /* Directory that holds the profile templates. */
 std::string expr_profile_dir ();
+
+/* add the global settings from expropt.conf (LIB, LEF, QRC_*, TEMP_*, EFFORT, ...)
+ * to vars as template placeholders.  A setting that is unset or "none" gets
+ * its neutral value ("" or 0); it is not left out. */
+void expr_profile_config_vars (std::map<std::string, std::string> &vars);
+
+/* Register the default for every setting known to expropt.  Call this
+ * before anything reads the configuration. */
+void expr_profile_init_defaults ();
+
+/* Write every variable to out_file as tcl `set NAME {value}'.  One line
+ * for EVERY known setting, not just the ones that are set: an unset
+ * string becomes "" and an unset number becomes 0, so a tool script can
+ * branch on  if {$LEF ne ""}  and use only the variables it needs.
+ * Names in vars override the configuration; that is where the per-block
+ * values (VIN, VOUT, TOP, report paths) go. */
+bool expr_profile_write_tcl_vars (const std::map<std::string, std::string> &vars,
+                                  const std::string &out_file);
+
 
 /* Path of the template <dir>/<engine>_<profile>.<ext> */
 std::string expr_profile_template (const std::string &engine,

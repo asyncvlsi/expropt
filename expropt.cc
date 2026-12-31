@@ -21,6 +21,7 @@
 
 #include "expropt.h"
 #include "abc_api.h"
+#include "expr_profile.h"
 
 #define VERILOG_FILE_PREFIX "exprop_"
 #define MAPPED_FILE_SUFFIX "_mapped"
@@ -81,19 +82,10 @@ void ExternalExprOpt::_init_defaults ()
   config_set_default_string ("synth.qdi.cell_lib_wire_type", "sdtexprchan<1>");
   config_set_default_string ("synth.bundled.cell_lib_wire_type", "bool");
   
-  // capacitance table for the technology
-  config_set_default_string ("synth.expropt.captable", "none");
-
-  // LEF files
-  config_set_default_string ("synth.expropt.lef", "none");
-
-  // .lib files for other corners; omitted by default
-  config_set_default_string ("synth.liberty.max_power", "none");
-  config_set_default_string ("synth.liberty.min_delay", "none");
-  config_set_default_string ("synth.liberty.max_delay", "none");
-
-  // default load cap
-  config_set_default_real ("synth.expropt.default_load", 1.0);
+  // every setting a synthesis script can see: liberty files, LEF,
+  // captable, corner temperatures, effort, ... see cfg_vars[] in
+  // expr_profile.cc, which is the only place that knows about them.
+  expr_profile_init_defaults ();
 
   config_read("expropt.conf");
 
